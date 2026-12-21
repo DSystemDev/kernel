@@ -1,0 +1,91 @@
+; mem.s
+bits 64
+
+global fastMemcpyNT
+global vmemInvalidatePage
+global memcpy
+global memmove
+global memset
+global memcmp
+
+section .text
+
+; void vmemInvalidatePage(ulong vaddr)
+vmemInvalidatePage:
+    invlpg [rdi]
+    ret
+
+; void* fastMemcpyNT(void* dest, const void* src, size_t size)
+; Returns dest.
+fastMemcpyNT:
+    mov r8, rdi
+    mov rcx, rdx
+    shr rcx, 3
+    jz .tail
+.loop:
+    mov rax, [rsi]
+    movnti [rdi], rax
+    add rsi, 8
+    add rdi, 8
+    dec rcx
+    jnz .loop
+.tail:
+    mov rcx, rdx
+    and rcx, 7
+    rep movsb
+    sfence
+    mov rax, r8
+    ret
+
+; The libc-style routines are written in asm on purpose: if they are written in D,
+; compiler may optimize the loop, replacing it with a call to memcpy/memset -
+; i.e. memcpy recursively calls itself
+memcpy:
+    mov rax, rdi
+    mov rcx, rdx
+    rep movsb
+    ret
+
+memset:
+    mov r8, rdi
+    mov eax, esi
+    mov rcx, rdx
+    rep stosb
+    mov rax, r8
+    ret
+
+memmove:
+    mov rax, rdi
+    mov rcx, rdx
+    cmp rdi, rsi
+    jbe .fwd
+    lea r8, [rsi + rdx]
+    cmp rdi, r8
+    jae .fwd
+    ; overlapping with dest above src: copy backwards
+    lea rsi, [rsi + rdx - 1]
+    lea rdi, [rdi + rdx - 1]
+    std
+    rep movsb
+    cld
+    ret
+.fwd:
+    rep movsb
+    ret
+
+memcmp:
+    mov rcx, rdx
+    xor eax, eax
+    test rcx, rcx
+    jz .done
+.next:
+    movzx eax, byte [rdi]
+    movzx edx, byte [rsi]
+    sub eax, edx
+    jnz .done
+    inc rdi
+    inc rsi
+    dec rcx
+    jnz .next
+.done:
+    ret

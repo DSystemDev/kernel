@@ -1,0 +1,30 @@
+[build]
+default_target = "kernel"
+pack_rootfs = false
+debug = false
+kernel_out = "bootdisk/boot/kernel64.bin"
+
+[flags]
+d_base = [
+    "-c",
+    "-mtriple=x86_64-none-elf",
+    "-nodefaultlib",
+    "--boundscheck=off",
+    "--disable-red-zone",
+    "--use-ctors=0",
+    "--fno-exceptions",
+    "--nogc",
+    "-mcpu=x86-64",
+    "-mattr=-avx,-avx2,-fma",
+]
+d_release = ["-release", "-O3"]
+d_debug = ["-O0", "-g", "-d-debug"]
+d_kernel = ["-I=src", "-code-model=kernel"]
+ld_kernel = [
+    "-m", "elf_x86_64",
+    "-z", "max-page-size=0x1000",
+    "-static",
+    "--gc-sections",
+    "-nostdlib",
+]
+nasm = ["-f", "elf64"]

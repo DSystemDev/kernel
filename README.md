@@ -1,4 +1,4 @@
-# Cronus Alpha
+# Cronus Kernel
 
 Cronus (formerly known as DIOS) is an x86_64 operating system kernel written in [D language](https://dlang.org) with some small parts in [NASM](https://www.nasm.us/) assembly. It is tested on a real hardware and emulators like VirtualBox and QEMU.
 

@@ -10,7 +10,6 @@ To compile and run the kernel, you'll need an environment which is hosted [here]
 
 ## Features
 
-- DIOS + Limine are compatible with both UEFI and BIOS (but the current build workflow supports only UEFI)
 - UEFI GOP (or VESA) framebuffer
 - SSE2, AVX
 - IDT, GDT

@@ -50,9 +50,10 @@ import cronus.memory.mem;
 import cronus.memory.paging;
 import cronus.drivers.mouse;
 import cronus.drivers.usbkbd;
+import cronus.audio.audio;
 import cronus.io.stdio;
 
-// Constants
+// constants
 
 enum uint XHCI_MAX_SLOTS = 32;      // we only enable this many device slots (hubs take one each)
 enum uint XHCI_RING_TRBS = 256;     // one 4 KiB page per ring
@@ -853,6 +854,7 @@ bool xhciCommand(ulong param, uint control, uint* outSlot) @nogc nothrow
     while (!xhci.cmdDone)
     {
         xhciPollEvents();
+        audioPollWhileWaiting();
         if (clockNowNs() > dl)
         {
             kprintf("xHCI: command timed out\n");
@@ -1405,6 +1407,7 @@ public int xhciBulkXfer(XhciUsbDevice* d, bool dirIn, ulong bufPhys, uint len, u
     while (!m.xferDone)
     {
         xhciPollEvents();
+        audioPollWhileWaiting();                // the sound must not stop while the stick works
         if (clockNowNs() > dl)
         {
             kprintf("USB: bulk transfer timed out\n");

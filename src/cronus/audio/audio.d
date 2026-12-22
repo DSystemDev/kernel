@@ -165,7 +165,11 @@ struct AudioDevice
     ubyte volume;
 }
 
+enum ulong AUDIO_WAIT_POLL_NS = 2_000_000;      // see audioPollWhileWaiting
+
 __gshared AudioDevice[AUDIO_MAX_DEVICES] audioDevices;
+private __gshared bool audioInWaitPoll;
+private __gshared ulong audioLastWaitPollNs;
 __gshared uint audioNumDevices;
 
 extern(C):
@@ -454,6 +458,24 @@ void audioPoll() @nogc nothrow
         if (d.flush && d.ring.used == 0 && d.ops.isIdle(d.ctx))
             d.flush = false;
     }
+}
+
+/// For the busy-wait loops of drivers (a disk command, a USB transfer): the kernel runs one thing at a time,
+/// so while such a loop spins nobody feeds the sound card, and a wait longer than the hardware queue (tens of
+/// milliseconds) is heard as a gap. Calling this in the loop keeps the sound going. It runs audioPoll() at
+/// most every AUDIO_WAIT_POLL_NS (a pass of the loop is much shorter than that), and not from inside itself.
+/// Only for loops that cannot be running inside an audio call: the disk drivers are not.
+void audioPollWhileWaiting() @nogc nothrow
+{
+    if (audioNumDevices == 0 || audioInWaitPoll)
+        return;
+    ulong now = clockNowNs();
+    if (now - audioLastWaitPollNs < AUDIO_WAIT_POLL_NS)
+        return;
+    audioLastWaitPollNs = now;
+    audioInWaitPoll = true;
+    audioPoll();
+    audioInWaitPoll = false;
 }
 
 // Test tone (integer only: no floating point in the kernel)

@@ -35,6 +35,7 @@ import cronus.memory.mem;
 import cronus.memory.paging;
 import cronus.drivers.ata;
 import cronus.drivers.blockdev;
+import cronus.audio.audio;
 import cronus.io.stdio;
 
 // HBA memory registers
@@ -572,6 +573,7 @@ bool ahciCommand(AhciPort* p, ubyte command, bool ext, ulong lba, uint count, bo
         }
         if (!(ahciRd32(r, PX_CI) & 1))
             break;
+        audioPollWhileWaiting();                // the sound must not stop while the disk works
         if (clockNowNs() >= deadline)
         {
             kprintf("AHCI: %s: command %x timed out\n", p.name.ptr, cast(uint)command);

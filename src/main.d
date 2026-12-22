@@ -319,7 +319,6 @@ void run() @nogc nothrow
     datetimeInit();
     
     // RNG
-    randomInit();
     if (!randomInit())
         kPanic("RDRAND is not supported on this CPU\n");
 

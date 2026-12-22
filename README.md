@@ -6,6 +6,8 @@ Cronus is a monolithic kernel with all device drivers built in. It is primarily 
 
 Unlike many experimental OSes, Cronus implements a distinct architecture that doesn't replicate Unix.
 
+To compile and run the kernel, you'll need an environment which is hosted [here](https://github.com/DSystemDev/cronus-desktop).
+
 ## Features
 
 - DIOS + Limine are compatible with both UEFI and BIOS (but the current build workflow supports only UEFI)

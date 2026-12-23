@@ -61,15 +61,6 @@ enum uint SYS_INT_RAM_SIZE = 3;
 enum uint SYS_INT_RAM_USED = 4;
 enum uint SYS_INT_RAM_FREE = 5;
 
-/*
- * Buffers of spawn(). Static, like sysPathA: a system call runs with interrupts off and the
- * file system layer never switches tasks, so nobody else can use them in the meantime.
- */
-__gshared char[FS_PATH_MAX] spawnPath;
-__gshared char[USER_ARGS_MAX] spawnArgs;
-__gshared ExfatEntry spawnEntry;
-__gshared ExfatFile spawnFile;
-
 extern(C):
 
 /// `SYS_EXIT`. End the running task. Never returns.
@@ -344,6 +335,9 @@ long sysSpawn(ulong path, ulong args, ulong stdoutArg) @nogc nothrow
     if (!spawnResolveTarget(stdoutArg, &target))
         return -1;
 
+    // On the stack: loading the program yields to other tasks (see spawnImage), and they spawn too
+    char[FS_PATH_MAX] spawnPath;
+    char[USER_ARGS_MAX] spawnArgs;
     if (!procCopyPath(path, spawnPath.ptr, spawnPath.length))
         return -1;
     spawnArgs[0] = 0;
@@ -374,11 +368,17 @@ bool spawnResolveTarget(ulong stdoutArg, uint* targetOut) @nogc nothrow
 /**
  * Load the program at `path` (kernel memory) and start it with output to `target`, at privilege level
  * `level` (procSpawn never gives a program more than its spawner has; the kernel shell and task 0 have all).
- * Returns the new task id, or -1. Uses the shared spawn buffers for the file, not for the two strings.
+ * Returns the new task id, or -1.
+ *
+ * Reading the image from a slow disk takes long, so a user program that is spawning gives the other tasks a
+ * turn after every piece. Everything here is therefore the call's own (`path` and `args` too: the caller keeps
+ * them on its stack). A program killed while its spawn is paused loses the image buffer (at most 4 MiB).
  */
 long spawnImage(const(char)* path, const(char)* args, uint target, ubyte level) @nogc nothrow
 {
     int slot;
+    ExfatEntry spawnEntry;
+    ExfatFile spawnFile;
     if (!fsStat(path, &spawnEntry, &slot) || spawnEntry.isDir)
         return -1;
     enum ulong MAX_IMAGE = 4UL * 1024 * 1024;
@@ -403,6 +403,8 @@ long spawnImage(const(char)* path, const(char)* args, uint target, ubyte level) 
         if (got == 0)
             break;
         off += got;
+        if (off < size)
+            procYieldIfUser();
     }
 
     uint id = 0;

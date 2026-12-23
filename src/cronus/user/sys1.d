@@ -116,7 +116,15 @@ long sysOpen(ulong path, ulong flags) @nogc nothrow
     return sysfileOpen(p.ptr, cast(uint)flags);
 }
 
-/// `SYS_READ`.
+/// Reads are done in pieces of this size, and other tasks get to run between the pieces.
+enum ulong READ_PIECE = 64 * 1024;
+
+/**
+ * `SYS_READ`. A big read from a slow disk (a USB stick) takes a long time, and the kernel does not switch
+ * tasks inside a system call, so it is done piece by piece with a yield between the pieces: the audio
+ * server, the program's own other threads and everything else keep running. For the program it is one read;
+ * it is the same as if it had asked for the pieces one by one.
+ */
 long sysRead(ulong fd, ulong buf, ulong len) @nogc nothrow
 {
     if (fd < 0)
@@ -125,7 +133,26 @@ long sysRead(ulong fd, ulong buf, ulong len) @nogc nothrow
         len = 1024 * 1024;
     if (!procUserOk(buf, len, true))
         return -1;
-    return sysfileRead(fd, cast(void*)buf, len);
+
+    ulong done = 0;
+    do
+    {
+        ulong n = len - done;
+        if (n > READ_PIECE)
+            n = READ_PIECE;
+        long got = sysfileRead(fd, cast(void*)(buf + done), n);
+        if (got <= 0)
+            return done > 0 ? cast(long)done : got;     // end of file or an error after some data: the data
+        done += cast(ulong)got;
+        if (cast(ulong)got < n || done >= len)
+            break;                                      // a short read: the end of the file
+
+        procYieldIfUser();
+        // Another thread of the program may have unmapped the buffer in the meantime
+        if (!procUserOk(buf + done, len - done < READ_PIECE ? len - done : READ_PIECE, true))
+            break;
+    } while (done < len);
+    return cast(long)done;
 }
 
 // `SYS_FWRITE`.

@@ -1116,6 +1116,22 @@ void procYield() @nogc nothrow
     taskSchedule();
 }
 
+/**
+ * For a long operation inside a system call of a user program (a big read, loading a program): call it
+ * between the pieces. The kernel is not preemptive, so without it nobody else runs until the call returns,
+ * and a slow disk stops everything else for as long as it takes, the sound included. Everything the
+ * operation keeps across the call must be the task's own (locals, its open files), because other tasks make
+ * system calls meanwhile, and what the program handed over (its buffers) must be checked again afterwards.
+ * Does nothing in task 0 (the kernel shell), which runs the main loop and has nobody to give way to.
+ */
+void procYieldIfUser() @nogc nothrow
+{
+    if (cur.process is null)
+        return;
+    cur.state = TaskState.Ready;
+    taskSchedule();
+}
+
 // First code a new task runs, on its own kernel stack (reached through taskTrampoline).
 void taskFirstRun() @nogc nothrow
 {

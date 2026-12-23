@@ -34,7 +34,7 @@ DEALINGS IN THE SOFTWARE.
  *   - A device plays one fixed format (48000 Hz, 2 channels, 16 bit signed little-endian, interleaved).
  *   - A device has at most one client at a time. The client is a process ID, or
  *     `AUDIO_OWNER_KERNEL` for the kernel shell. When the process exits the device is released.
- *   - The client writes PCM bytes into a software ring buffer (`AUDIO_RING_BYTES`, ~340 ms at 48 kHz).
+ *   - The client writes PCM bytes into a software ring buffer (`AUDIO_RING_BYTES`, ~1.4 s at 48 kHz).
  *     Writes are non-blocking here (`audioWrite` takes what fits); the system call layer (user/sys5.d)
  *     turns that into a blocking call. A write is always a whole number of frames (4 bytes for stereo 16 bit).
  *   - `audioPoll`, called from the main loop (and from the shell's waiting loops), moves ring data to the
@@ -71,7 +71,9 @@ enum uint AUDIO_NAME_MAX    = 32;
 /// Owner id of the kernel shell (process ids start at 1).
 enum uint AUDIO_OWNER_KERNEL = 0xFFFF_FFFF;
 
-enum uint AUDIO_RING_PAGES = 16;
+// This is what keeps the sound going while the kernel cannot run anybody who could refill it (inside a long
+// system call): audioPoll() moves it on to the hardware from the main loop and from the waits of the drivers.
+enum uint AUDIO_RING_PAGES = 64;
 enum uint AUDIO_RING_BYTES = AUDIO_RING_PAGES * 4096;   // a power of two
 static assert((AUDIO_RING_BYTES & (AUDIO_RING_BYTES - 1)) == 0);
 
